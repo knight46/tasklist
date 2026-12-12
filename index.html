@@ -412,7 +412,7 @@
             <h2 id="sync-title">GitHub 同步</h2>
             <form method="dialog"><button class="button" type="submit">关闭</button></form>
         </div>
-        <p class="sync-help">填写私有数据仓库和仅对该仓库拥有 Contents 读写权限的令牌。令牌仅在当前页面会话中使用。</p>
+        <p class="sync-help">填写私有仓库和具有 Contents 读写权限的令牌。每次刷新或重新打开页面后都需要重新连接。</p>
         <form class="sync-form" id="sync-form">
             <label>私有数据仓库
                 <input id="sync-repo" placeholder="knight46/tasklist-data" required spellcheck="false" autocapitalize="none" autocomplete="off">
@@ -474,9 +474,15 @@
         const filterButtons = [...document.querySelectorAll("[data-filter]")];
 
         const timeRange = /^(\d{1,2})[:：]([0-5]\d)\s*(?:[-‐‑–—−~～]|至|到)\s*(\d{1,2})[:：]([0-5]\d)(?!\d)/;
+        const calendarRange = /^(\d{4}-\d{2}-\d{2})\s*(?:[-‐‑–—−~～]|至|到)\s*(\d{4}-\d{2}-\d{2})(?!\d)/;
         const listMarker = /^(?:[-+*]|\d+[.)])\s+/;
         const detailLabel = /^(学习资源|学习资料|参考资料|参考资源|参考链接|资源|资料|链接|备注|笔记|说明)(?:\s*[：:]\s*(.*))?$/;
         const noteLabels = new Set(["备注", "笔记", "说明"]);
+
+        function isCalendarDate(value) {
+            const date = new Date(value + "T00:00:00Z");
+            return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+        }
 
         function parsePlan(markdown) {
             const plan = { title: "", date: "", slots: [] };
@@ -505,15 +511,18 @@
                 const bullet = !heading && listMarker.test(line);
                 const content = (heading ? heading[2] : line.replace(listMarker, "")).trim();
                 const plain = content.replace(/\*\*|__/g, "");
-                const range = plain.match(timeRange);
+                const clock = plain.match(timeRange);
+                const dates = plain.match(calendarRange);
                 const indent = rawLine.match(/^\s*/)[0].replace(/\t/g, "    ").length;
                 const nested = lastTask && indent > lastTask.indent;
 
-                if (range && !nested && Number(range[1]) < 24 && Number(range[3]) < 24) {
-                    const start = range[1].padStart(2, "0") + ":" + range[2];
-                    const end = range[3].padStart(2, "0") + ":" + range[4];
-                    const title = plain.slice(range[0].length).replace(/^[\s|｜:：·•–—-]+/, "") || "任务";
-                    slot = { start, end, title, level: heading?.[1].length, tasks: [], details: [] };
+                const validClock = clock && Number(clock[1]) < 24 && Number(clock[3]) < 24;
+                const validDates = dates && dates[1] <= dates[2] && isCalendarDate(dates[1]) && isCalendarDate(dates[2]);
+                if (!nested && (validClock || validDates)) {
+                    const start = validDates ? dates[1] : clock[1].padStart(2, "0") + ":" + clock[2];
+                    const end = validDates ? dates[2] : clock[3].padStart(2, "0") + ":" + clock[4];
+                    const title = plain.slice((validDates ? dates : clock)[0].length).replace(/^[\s|｜:：·•–—-]+/, "") || "任务";
+                    slot = { start, end, title, calendar: Boolean(validDates), level: heading?.[1].length, tasks: [], details: [] };
                     plan.slots.push(slot);
                     lastTask = null;
                     detailKind = null;
@@ -570,7 +579,8 @@
                     task.id = JSON.stringify([identity, occurrence]);
                 }
             }
-            plan.slots.sort((left, right) => left.start.localeCompare(right.start));
+            plan.slots.sort((left, right) => Number(right.calendar) - Number(left.calendar) ||
+                left.start.localeCompare(right.start));
             return plan;
         }
 
@@ -634,7 +644,8 @@
         function loadState() {
             try {
                 const saved = JSON.parse(localStorage.getItem(storageKey));
-                if (saved && typeof saved.markdown === "string" && typeof saved.name === "string" &&
+                if (saved && !saved.demo && saved.markdown !== example &&
+                    typeof saved.markdown === "string" && typeof saved.name === "string" &&
                     parsePlan(saved.markdown).slots.some(slot => slot.tasks.length)) {
                     return {
                         ...saved,
@@ -643,9 +654,9 @@
                     };
                 }
             } catch {
-                report("无法读取本地记录，已打开示例清单。", true);
+                report("无法读取本地记录，请重新导入清单或连接 GitHub 读取云端。", true);
             }
-            return { markdown: example, name: "学习计划.md", demo: true, progress: new Map(), pending: new Map() };
+            return { markdown: "", name: "", progress: new Map(), pending: new Map() };
         }
 
         function saveState() {
@@ -666,7 +677,7 @@
         function renderProgress() {
             const tasks = plan.slots.flatMap(slot => slot.tasks);
             const done = tasks.filter(isDone).length;
-            const percent = Math.round(done * 100 / tasks.length);
+            const percent = tasks.length ? Math.round(done * 100 / tasks.length) : 0;
             progressRing.textContent = percent + "%";
             progressRing.style.setProperty("--progress", percent + "%");
             progressCaption.textContent = "已完成 " + done + " / " + tasks.length + " 项";
@@ -697,7 +708,13 @@
                 if (state.binding) state.pending.set(task.id, checkbox.checked);
                 saveState();
                 renderProgress();
-                scheduleSync();
+                if (state.binding) {
+                    scheduleSync();
+                } else {
+                    setSyncStatus(connection
+                        ? "勾选已保存在本机。点击「上传当前清单」将其同步到 GitHub。"
+                        : "勾选已保存在本机。首次跨设备同步时，请连接 GitHub 并上传当前清单。");
+                }
                 if (filter === "all") {
                     renderCount(count, slot);
                     return;
@@ -720,8 +737,10 @@
 
                 const item = element("li", "timeline-slot");
                 const time = element("div", "slot-time");
+                if (slot.calendar) time.title = slot.start + " 至 " + slot.end;
                 for (const value of [slot.start, slot.end]) {
-                    const part = element("span", "", value);
+                    const label = slot.calendar ? value.slice(5).replace("-", "/") : value;
+                    const part = element("span", "", label);
                     part.setAttribute("aria-hidden", "true");
                     time.append(part);
                 }
@@ -748,14 +767,20 @@
                 items.append(item);
             }
             empty.hidden = Boolean(items.childElementCount);
-            empty.textContent = filter === "done" ? "还没有已完成的任务。" : "当前没有待完成的任务。";
+            empty.textContent = !plan.slots.length
+                ? "还没有清单。导入 Markdown，或连接 GitHub 读取已有清单。"
+                : filter === "done" ? "还没有已完成的任务。" : "当前没有待完成的任务。";
             timeline.replaceChildren(items);
         }
 
         function showPlan() {
             const count = plan.slots.length + " 个时段";
-            const planName = state.demo ? "示例清单" : (plan.title || state.name);
-            source.textContent = [planName, plan.date, count].filter(Boolean).join(" · ");
+            const planName = plan.title || state.name;
+            const calendarSlots = plan.slots.filter(slot => slot.calendar);
+            const endDates = calendarSlots.map(slot => slot.end).sort();
+            const range = calendarSlots.length ? calendarSlots[0].start + " 至 " + endDates[endDates.length - 1] : "";
+            source.textContent = [planName, range || plan.date, count].filter(Boolean).join(" · ");
+            source.hidden = !state.markdown;
             source.title = state.name;
             renderProgress();
             setFilter("all");
@@ -791,11 +816,11 @@
                 if (importNumber !== latestImport) return;
                 const nextPlan = parsePlan(markdown);
                 if (!nextPlan.slots.some(slot => slot.tasks.length)) {
-                    report("未找到可导入的任务。请写上类似「## 09:00–10:30 学习」的时段标题，再在下方添加「- [ ] 任务」。", true);
+                    report("未找到可导入的任务。请在标题写上时间或日期区间，例如「## 09:00–10:30 学习」或「## 2026-12-12 至 2026-12-18 学习」，再在下方添加「- [ ] 任务」。", true);
                     return;
                 }
 
-                const samePlan = !state.demo && state.name === file.name && plan.date === nextPlan.date;
+                const samePlan = state.name === file.name && plan.date === nextPlan.date;
                 const ids = new Set(nextPlan.slots.flatMap(slot => slot.tasks.map(task => task.id)));
                 const progress = samePlan ? [...state.progress].filter(([id]) => ids.has(id)) : [];
                 const unchanged = samePlan && markdown === state.markdown;
@@ -804,7 +829,6 @@
                 state = {
                     markdown,
                     name: file.name,
-                    demo: false,
                     progress: new Map(progress),
                     pending: unchanged ? state.pending : new Map(),
                     binding: unchanged ? state.binding : undefined,
@@ -858,7 +882,9 @@
         }
 
         function savedSyncStatus() {
-            setSyncStatus(state.pending.size ? "本机已保存，正在等待同步。" : "已与 GitHub 同步");
+            setSyncStatus(state.pending.size
+                ? "本机已保存，正在等待同步。"
+                : "已与 GitHub 同步 · " + progressCaption.textContent);
             if (state.pending.size) scheduleSync();
         }
 
@@ -871,6 +897,8 @@
 
         async function githubRequest(url, token, options = {}) {
             let response;
+            const controller = new AbortController();
+            const timeout = setTimeout(() => controller.abort(), 12000);
             try {
                 response = await fetch(url, {
                     method: options.method ?? "GET",
@@ -883,10 +911,12 @@
                     },
                     cache: "no-store",
                     redirect: "error",
-                    signal: AbortSignal.timeout(12000),
+                    signal: controller.signal,
                 });
             } catch {
                 throw new GitHubError(0, "无法连接 GitHub，请检查网络后重试。");
+            } finally {
+                clearTimeout(timeout);
             }
 
             const body = await response.json().catch(() => null);
@@ -951,7 +981,7 @@
 
         function showCloud(local, cloud, pending = new Map()) {
             if (state !== local) return;
-            const sameView = local.markdown === cloud.doc.markdown && local.name === cloud.doc.name && !local.demo;
+            const sameView = local.markdown === cloud.doc.markdown && local.name === cloud.doc.name;
             const progress = new Map([...cloud.progress, ...pending]);
             const progressChanged = local.progress.size !== progress.size ||
                 [...progress].some(([id, done]) => local.progress.get(id) !== done);
@@ -959,7 +989,6 @@
             state = {
                 markdown: cloud.doc.markdown,
                 name: cloud.doc.name,
-                demo: false,
                 progress,
                 pending,
                 binding: { repository: connection.repository, planId: cloud.doc.planId },
@@ -1012,7 +1041,7 @@
             if (!cloud) {
                 setSyncStatus(local.binding
                     ? "云端暂时没有清单，本机清单已保留。"
-                    : "仓库里还没有清单。可以导入 Markdown，再点击「上传当前清单」。");
+                    : "仓库里还没有清单。请先导入 Markdown，再点击「上传当前清单」。");
                 return;
             }
             if (isLinked(local, cloud)) {
@@ -1022,7 +1051,7 @@
                 return;
             }
 
-            const safeToLoad = local.demo || (!local.pending.size && local.binding?.repository === connection.repository);
+            const safeToLoad = !local.markdown || (!local.pending.size && local.binding?.repository === connection.repository);
             if (!safeToLoad && (!force ||
                 !window.confirm("读取云端会替换当前浏览器中的清单和勾选。继续读取吗？"))) {
                 setSyncStatus(local.pending.size
@@ -1036,6 +1065,10 @@
 
         async function publishCloud() {
             const local = state;
+            if (!local.markdown) {
+                setSyncStatus("请先导入 Markdown，再上传当前清单。");
+                return;
+            }
             const cloud = await readCloud();
             if (local !== state) return;
             if (cloud && isLinked(local, cloud)) {
@@ -1131,7 +1164,7 @@
 
         function refreshIfVisible() {
             if (connection && document.visibilityState === "visible" &&
-                state.binding?.repository === connection.repository) {
+                (!state.markdown || state.binding?.repository === connection.repository)) {
                 runSync(() => pullCloud());
             }
         }
@@ -1140,6 +1173,7 @@
         window.addEventListener("online", refreshIfVisible);
         setInterval(refreshIfVisible, 30000);
         if (state.pending.size) scheduleSync();
+        else if (state.binding) setSyncStatus("显示的是本机缓存。重新连接 GitHub 后可继续同步。");
     </script>
 </body>
 </html>
