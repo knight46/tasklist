@@ -224,6 +224,8 @@
         .sync-form .actions { margin-top: 0; }
         .sync-controls { margin-top: 14px; }
         .button:disabled { cursor: wait; opacity: .6; }
+        .sync-form .remember-device { display: flex; align-items: center; gap: 8px; }
+        .remember-device input { width: 17px; height: 17px; margin: 0; accent-color: var(--accent); }
         .schedule { margin-top: 35px; scroll-margin-top: 20px; }
         .section-heading { justify-content: space-between; align-items: end; flex-wrap: wrap; gap: 14px; margin-bottom: 22px; }
         .section-heading h2 { font-size: 1.55rem; line-height: 1.35; }
@@ -412,13 +414,17 @@
             <h2 id="sync-title">GitHub 同步</h2>
             <form method="dialog"><button class="button" type="submit">关闭</button></form>
         </div>
-        <p class="sync-help">填写私有仓库和具有 Contents 读写权限的令牌。每次刷新或重新打开页面后都需要重新连接。</p>
+        <p class="sync-help">使用仅对私有数据仓库拥有 Contents 读写权限的令牌。自己的设备可以记住连接。</p>
         <form class="sync-form" id="sync-form">
             <label>私有数据仓库
                 <input id="sync-repo" placeholder="knight46/tasklist-data" required spellcheck="false" autocapitalize="none" autocomplete="off">
             </label>
             <label>GitHub 访问令牌
                 <input id="sync-token" type="password" required autocomplete="off">
+            </label>
+            <label class="remember-device">
+                <input id="sync-remember" type="checkbox" checked>
+                在此浏览器记住连接
             </label>
             <div class="actions">
                 <button class="button button-primary" type="submit">连接</button>
@@ -430,7 +436,7 @@
             <div class="actions sync-controls">
                 <button class="button button-primary" id="sync-publish" type="button">上传当前清单</button>
                 <button class="button" id="sync-pull" type="button">读取云端</button>
-                <button class="button" id="sync-disconnect" type="button">断开连接</button>
+                <button class="button" id="sync-disconnect" type="button">断开并清除授权</button>
             </div>
         </div>
         <p class="sync-note" id="sync-note" role="status"></p>
@@ -856,6 +862,7 @@
         const syncForm = document.querySelector("#sync-form");
         const repoInput = document.querySelector("#sync-repo");
         const tokenInput = document.querySelector("#sync-token");
+        const rememberInput = document.querySelector("#sync-remember");
         const syncSession = document.querySelector("#sync-session");
         const syncRepository = document.querySelector("#sync-repository");
         const syncSummary = document.querySelector("#sync-summary");
@@ -865,9 +872,13 @@
         const disconnectButton = document.querySelector("#sync-disconnect");
         const syncButtons = [syncForm.querySelector("button"), publishButton, pullButton, disconnectButton];
         const cloudPath = "tasklist.json";
+        const accessDatabase = "azathothlxl-tasklist-access";
+        const accessStore = "credentials";
+        const accessKey = "github";
         let connection = null;
         let syncBusy = false;
         let syncTimer;
+        let canRestoreAccess = true;
 
         repoInput.value = state.binding?.repository ?? "knight46/tasklist-data";
 
@@ -892,6 +903,119 @@
             constructor(status, message) {
                 super(message);
                 this.status = status;
+            }
+        }
+
+        function validRepository(repository) {
+            return typeof repository === "string" &&
+                /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\/[a-z0-9_.-]+$/i.test(repository) &&
+                ![".", ".."].includes(repository.split("/")[1]);
+        }
+
+        async function accessRecord(mode, operation) {
+            const database = await new Promise((resolve, reject) => {
+                const open = indexedDB.open(accessDatabase, 1);
+                open.onupgradeneeded = () => open.result.createObjectStore(accessStore);
+                open.onsuccess = () => resolve(open.result);
+                open.onerror = () => reject(open.error);
+            });
+            try {
+                return await new Promise((resolve, reject) => {
+                    const transaction = database.transaction(accessStore, mode);
+                    const request = operation(transaction.objectStore(accessStore));
+                    transaction.oncomplete = () => resolve(request.result);
+                    transaction.onabort = () => reject(transaction.error ?? new Error("Unable to access saved connection"));
+                });
+            } finally {
+                database.close();
+            }
+        }
+
+        function clearAccess() {
+            return accessRecord("readwrite", store => store.delete(accessKey));
+        }
+
+        async function rememberAccess(repository, token) {
+            const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+            const iv = crypto.getRandomValues(new Uint8Array(12));
+            const encoder = new TextEncoder();
+            const algorithm = { name: "AES-GCM", iv, additionalData: encoder.encode(repository) };
+            const ciphertext = await crypto.subtle.encrypt(algorithm, key, encoder.encode(token));
+            await accessRecord("readwrite", store => store.put({ repository, key, iv, ciphertext }, accessKey));
+        }
+
+        async function loadAccess() {
+            const saved = await accessRecord("readonly", store => store.get(accessKey));
+            if (!saved) return null;
+            if (!validRepository(saved.repository)) throw new Error("Invalid saved repository");
+            const algorithm = {
+                name: "AES-GCM",
+                iv: saved.iv,
+                additionalData: new TextEncoder().encode(saved.repository),
+            };
+            const plaintext = await crypto.subtle.decrypt(algorithm, saved.key, saved.ciphertext);
+            return { repository: saved.repository, token: new TextDecoder().decode(plaintext) };
+        }
+
+        function showConnection(current) {
+            connection = current;
+            syncSession.hidden = !current;
+            syncForm.hidden = Boolean(current);
+            if (current) {
+                repoInput.value = current.repository;
+                syncRepository.textContent = "已连接 " + current.repository + " · " + current.storageStatus;
+            }
+        }
+
+        async function connectRepository(repository, token, remember, restoring = false) {
+            const normalized = repository.toLowerCase();
+            const url = "https://api.github.com/repos/" + normalized;
+            const metadata = await githubRequest(url, token);
+            if (metadata.visibility !== "private") throw new GitHubError(412, "请连接私有仓库，以免公开清单和勾选记录。");
+            if (metadata.archived) throw new GitHubError(412, "该仓库已归档，无法写入。");
+
+            let storageStatus = restoring ? "已记住此设备" : "仅本次连接";
+            if (!restoring) {
+                try {
+                    if (remember) {
+                        await rememberAccess(normalized, token);
+                        storageStatus = "已记住此设备";
+                    } else {
+                        await clearAccess();
+                    }
+                } catch {
+                    storageStatus = remember ? "当前浏览器无法记住连接" : "无法清除之前保存的授权";
+                }
+            }
+            showConnection({ repository: normalized, token, fileUrl: url + "/contents/" + cloudPath, storageStatus });
+            await pullCloud();
+        }
+
+        async function restoreAccess() {
+            let saved;
+            try {
+                saved = await loadAccess();
+            } catch {
+                canRestoreAccess = false;
+                setSyncStatus("无法读取这台设备保存的授权，请手动连接 GitHub。", true);
+                return;
+            }
+            if (!saved) {
+                canRestoreAccess = false;
+                return;
+            }
+            repoInput.value = saved.repository;
+            setSyncStatus("正在恢复 GitHub 连接…");
+            try {
+                await connectRepository(saved.repository, saved.token, true, true);
+            } catch (error) {
+                if (error.status === 401 || error.status === 412) {
+                    canRestoreAccess = false;
+                    await clearAccess().catch(() => {});
+                } else if (error.status === 404) {
+                    canRestoreAccess = false;
+                }
+                throw error;
             }
         }
 
@@ -1041,7 +1165,7 @@
             if (!cloud) {
                 setSyncStatus(local.binding
                     ? "云端暂时没有清单，本机清单已保留。"
-                    : "仓库里还没有清单。请先导入 Markdown，再点击「上传当前清单」。");
+                    : "暂时读不到云端清单。请确认仓库有 tasklist.json，且令牌具备 Contents 读写权限。");
                 return;
             }
             if (isLinked(local, cloud)) {
@@ -1051,7 +1175,8 @@
                 return;
             }
 
-            const safeToLoad = !local.markdown || (!local.pending.size && local.binding?.repository === connection.repository);
+            const safeToLoad = !local.markdown || (!local.pending.size &&
+                (local.markdown === cloud.doc.markdown || local.binding?.repository === connection.repository));
             if (!safeToLoad && (!force ||
                 !window.confirm("读取云端会替换当前浏览器中的清单和勾选。继续读取吗？"))) {
                 setSyncStatus(local.pending.size
@@ -1107,6 +1232,11 @@
             try {
                 await work();
             } catch (error) {
+                if (error.status === 401 && connection) {
+                    canRestoreAccess = false;
+                    showConnection(null);
+                    await clearAccess().catch(() => {});
+                }
                 setSyncStatus(error.message || "同步失败，本机清单仍已保留。", true);
             } finally {
                 syncBusy = false;
@@ -1124,56 +1254,58 @@
             syncTimer = setTimeout(() => runSync(() => pullCloud(), "正在同步勾选…"), 650);
         }
 
-        document.querySelector("#sync-open").addEventListener("click", () => syncDialog.showModal());
+        document.querySelector("#sync-open").addEventListener("click", () => {
+            syncDialog.showModal();
+            refreshIfVisible();
+        });
         syncDialog.addEventListener("close", () => { tokenInput.value = ""; });
 
         syncForm.addEventListener("submit", event => {
             event.preventDefault();
             const repository = repoInput.value.trim();
             const token = tokenInput.value.trim();
-            if (!/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\/[a-z0-9_.-]+$/i.test(repository) ||
-                [".", ".."].includes(repository.split("/")[1])) {
+            if (!validRepository(repository)) {
                 setSyncStatus("请输入 owner/repo 格式的仓库名称，例如 knight46/tasklist-data。", true);
                 return;
             }
             if (!token) return;
             tokenInput.value = "";
-            runSync(async () => {
-                const url = "https://api.github.com/repos/" + repository;
-                const metadata = await githubRequest(url, token);
-                if (metadata.visibility !== "private") throw new Error("请连接私有仓库，以免公开清单和勾选记录。");
-                if (metadata.archived) throw new Error("该仓库已归档，无法写入。");
-                connection = { repository: repository.toLowerCase(), token, fileUrl: url + "/contents/" + cloudPath };
-                syncRepository.textContent = "已连接 " + repository;
-                syncSession.hidden = false;
-                syncForm.hidden = true;
-                await pullCloud();
-            }, "正在连接 GitHub…");
+            const remember = rememberInput.checked;
+            runSync(() => connectRepository(repository, token, remember), "正在连接 GitHub…");
         });
 
         publishButton.addEventListener("click", () => runSync(publishCloud, "正在上传清单…"));
         pullButton.addEventListener("click", () => runSync(() => pullCloud(true), "正在读取云端…"));
-        disconnectButton.addEventListener("click", () => {
+        disconnectButton.addEventListener("click", () => runSync(async () => {
             clearTimeout(syncTimer);
-            connection = null;
-            syncSession.hidden = true;
-            syncForm.hidden = false;
-            setSyncStatus("已断开连接，清单保存在本机。");
+            canRestoreAccess = false;
+            showConnection(null);
             tokenInput.focus();
-        });
+            try {
+                await clearAccess();
+                setSyncStatus("已断开连接并清除此设备的授权，清单保存在本机。");
+            } catch {
+                setSyncStatus("已断开连接，但浏览器未能清除保存的授权。", true);
+            }
+        }));
 
         function refreshIfVisible() {
-            if (connection && document.visibilityState === "visible" &&
-                (!state.markdown || state.binding?.repository === connection.repository)) {
+            if (document.visibilityState !== "visible") return;
+            if (!connection && canRestoreAccess) {
+                runSync(restoreAccess);
+            } else if (connection && (!state.markdown || state.binding?.repository === connection.repository)) {
                 runSync(() => pullCloud());
             }
         }
 
         document.addEventListener("visibilitychange", refreshIfVisible);
+        window.addEventListener("pageshow", refreshIfVisible);
+        window.addEventListener("focus", refreshIfVisible);
         window.addEventListener("online", refreshIfVisible);
-        setInterval(refreshIfVisible, 30000);
+        setInterval(refreshIfVisible, 15000);
         if (state.pending.size) scheduleSync();
         else if (state.binding) setSyncStatus("显示的是本机缓存。重新连接 GitHub 后可继续同步。");
+        runSync(restoreAccess);
     </script>
 </body>
 </html>
