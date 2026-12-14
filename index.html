@@ -293,7 +293,11 @@
         .card-count[data-complete="true"] { color: var(--accent); }
         .task-list { padding: 0 18px; }
         .task-item + .task-item { border-top: 1px solid var(--line-soft); }
+        .task-row { display: flex; align-items: start; gap: 12px; }
+        .task-row .task-label { flex: 1; min-width: 0; }
         .task-label { display: grid; grid-template-columns: 19px minmax(0, 1fr); gap: 10px; align-items: start; padding: 8px 1px; cursor: pointer; }
+        .task-code-actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 5px 0; }
+        .code-button { min-height: 36px; padding: 3px 10px; white-space: nowrap; color: var(--accent); }
 
         .task-checkbox {
             appearance: none;
@@ -321,20 +325,38 @@
         .detail { display: flex; gap: 8px; max-width: 100%; }
         .detail-kind { flex: none; color: var(--amber); font-weight: 700; }
         .detail[data-kind="resource"] .detail-kind { color: var(--accent); }
-        .detail[data-kind="code"] { flex-basis: 100%; min-width: 0; }
-        .code-example { width: 100%; min-width: 0; }
-        .code-example summary { color: var(--accent); cursor: pointer; font-weight: 700; }
-        .code-example pre {
-            max-height: 24rem;
-            margin: 8px 0 0;
-            padding: 10px 12px;
+        .code-dialog {
+            width: min(840px, calc(100% - 28px));
+            max-height: calc(100% - 28px);
+            padding: clamp(15px, 4vw, 24px);
+            border: 1px solid #3b515c;
+            border-radius: 20px;
+            background: linear-gradient(135deg, #20323e, #111b24 60%);
+            color: var(--text);
+            box-shadow: 0 22px 70px #0009;
+        }
+
+        .code-dialog::backdrop { background: #06090d99; backdrop-filter: blur(12px); }
+        .code-dialog .dialog-heading { align-items: center; }
+        .code-language { color: var(--accent); font: .875rem var(--mono); }
+        .code-controls { display: flex; align-items: center; gap: 8px; }
+        .code-controls form { margin: 0; }
+        .code-controls .code-close { width: 38px; min-height: 38px; padding: 0; border-radius: 50%; font-size: 1.4rem; }
+        .code-panel {
+            max-height: min(60vh, 34rem);
+            margin: 14px 0 0;
+            padding: 12px 14px;
             overflow: auto;
+            overscroll-behavior: contain;
             border: 1px solid var(--line-soft);
-            border-radius: 6px;
+            border-radius: 10px;
             background: var(--bg);
             color: var(--text);
+            line-height: 1.5;
         }
-        .code-example pre code { padding: 0; background: transparent; font-size: .875rem; }
+        .code-panel code { padding: 0; background: transparent; font-size: .875rem; }
+        .code-feedback { margin-top: 9px; color: var(--accent); font-size: .875rem; }
+        .code-feedback:empty { display: none; }
         code { padding: 1px 4px; border-radius: 4px; background: #ffffff0c; font: .92em var(--mono); }
         .empty { padding: 25px; border: 1px dashed var(--line); border-radius: 12px; color: var(--muted); }
         .footer { margin-top: 30px; padding-top: 15px; border-top: 1px solid var(--line-soft); color: var(--muted); font-size: .875rem; }
@@ -362,6 +384,13 @@
             .brand { gap: 6px; font-size: .875rem; }
             .brand-mark { width: 29px; height: 29px; }
             .hero { padding: 15px; }
+        }
+
+        @media (max-width: 520px) {
+            .task-row { display: block; }
+            .task-code-actions { padding: 0 0 8px 30px; }
+            .code-dialog .dialog-heading { gap: 6px; }
+            .code-dialog .dialog-heading h2 { font-size: 1.1rem; }
         }
 
         @media (prefers-reduced-motion: reduce) {
@@ -422,6 +451,23 @@
 
         <footer class="footer">清单和进度保存在当前浏览器。连接 GitHub 后可同步到私有仓库。</footer>
     </main>
+
+    <dialog class="code-dialog" id="code-dialog" aria-labelledby="code-title">
+        <div class="dialog-heading">
+            <div>
+                <h2 id="code-title">代码示例</h2>
+                <p class="code-language" id="code-language" hidden></p>
+            </div>
+            <div class="code-controls">
+                <button class="button button-primary" id="code-copy" type="button">复制代码</button>
+                <form method="dialog">
+                    <button class="button code-close" type="submit" aria-label="关闭代码窗口">×</button>
+                </form>
+            </div>
+        </div>
+        <pre class="code-panel" tabindex="0" aria-label="示例代码"><code id="code-content"></code></pre>
+        <p class="code-feedback" id="code-feedback" role="status"></p>
+    </dialog>
 
     <dialog class="sync-dialog" id="sync-dialog" aria-labelledby="sync-title">
         <div class="dialog-heading">
@@ -492,6 +538,11 @@
         const timeline = document.querySelector("#timeline");
         const empty = document.querySelector("#empty");
         const filterButtons = [...document.querySelectorAll("[data-filter]")];
+        const codeDialog = document.querySelector("#code-dialog");
+        const codeLanguage = document.querySelector("#code-language");
+        const codeContent = document.querySelector("#code-content");
+        const codeFeedback = document.querySelector("#code-feedback");
+        const codeCopy = document.querySelector("#code-copy");
 
         const timeRange = /^(\d{1,2})[:：]([0-5]\d)\s*(?:[-‐‑–—−~～]|至|到)\s*(\d{1,2})[:：]([0-5]\d)(?!\d)/;
         const calendarRange = /^(\d{4}-\d{2}-\d{2})\s*(?:[-‐‑–—−~～]|至|到)\s*(\d{4}-\d{2}-\d{2})(?!\d)/;
@@ -513,16 +564,19 @@
 
             for (const rawLine of markdown.split(/\r\n?|\n/)) {
                 const line = rawLine.trim();
+                const leading = rawLine.match(/^[ \t]*/)[0];
+                const indent = leading.replace(/\t/g, "    ").length;
+                const nested = lastTask && indent > lastTask.indent;
                 const fenceMarker = line.match(/^(`{3,}|~{3,})(.*)$/);
                 if (fence) {
                     if (fenceMarker && fenceMarker[1][0] === fence.marker[0] &&
                         fenceMarker[1].length >= fence.marker.length && !fenceMarker[2]) {
-                        if (fence.slot && fence.lines.length) {
-                            fence.slot.details.push({ kind: "code", language: fence.language, text: fence.lines.join("\n") });
+                        if (fence.details && fence.lines.length) {
+                            fence.details.push({ kind: "code", language: fence.language, text: fence.lines.join("\n") });
                         }
                         fence = null;
-                    } else if (fence.slot) {
-                        fence.lines.push(rawLine);
+                    } else if (fence.details) {
+                        fence.lines.push(rawLine.startsWith(fence.leading) ? rawLine.slice(fence.leading.length) : rawLine);
                     }
                     continue;
                 }
@@ -530,7 +584,8 @@
                     fence = {
                         marker: fenceMarker[1],
                         language: fenceMarker[2].trim().split(/\s+/, 1)[0],
-                        slot,
+                        details: nested ? lastTask.details : slot?.details,
+                        leading,
                         lines: [],
                     };
                     continue;
@@ -543,8 +598,6 @@
                 const plain = content.replace(/\*\*|__/g, "");
                 const clock = plain.match(timeRange);
                 const dates = plain.match(calendarRange);
-                const indent = rawLine.match(/^\s*/)[0].replace(/\t/g, "    ").length;
-                const nested = lastTask && indent > lastTask.indent;
 
                 const validClock = clock && Number(clock[1]) < 24 && Number(clock[3]) < 24;
                 const validDates = dates && dates[1] <= dates[2] && isCalendarDate(dates[1]) && isCalendarDate(dates[2]);
@@ -659,12 +712,7 @@
                 const item = element("li", "detail");
                 item.dataset.kind = detail.kind;
                 if (detail.kind === "code") {
-                    const disclosure = element("details", "code-example");
-                    const title = detail.language ? "查看代码示例（" + detail.language + "）" : "查看代码示例";
-                    const codeBlock = element("pre");
-                    codeBlock.append(element("code", "", detail.text));
-                    disclosure.append(element("summary", "", title), codeBlock);
-                    item.append(disclosure);
+                    item.append(renderCodeButton(detail));
                 } else {
                     const text = element("span", "detail-text");
                     appendInline(text, detail.text);
@@ -674,6 +722,44 @@
             }
             return list;
         }
+
+        function renderCodeButton(detail, label = "查看代码") {
+            const button = element("button", "button code-button", label);
+            button.type = "button";
+            button.setAttribute("aria-haspopup", "dialog");
+            button.addEventListener("click", () => {
+                codeLanguage.textContent = detail.language.toLowerCase() === "python" ? "Python" : detail.language;
+                codeLanguage.hidden = !detail.language;
+                codeContent.textContent = detail.text;
+                codeFeedback.textContent = "";
+                codeDialog.showModal();
+                codeContent.parentElement.scrollTo(0, 0);
+            });
+            return button;
+        }
+
+        codeCopy.addEventListener("click", async () => {
+            const code = codeContent.textContent;
+            try {
+                await navigator.clipboard.writeText(code);
+                if (codeDialog.open && codeContent.textContent === code) codeFeedback.textContent = "已复制代码";
+            } catch {
+                if (!codeDialog.open || codeContent.textContent !== code) return;
+                const range = document.createRange();
+                range.selectNodeContents(codeContent);
+                const selection = window.getSelection();
+                selection.removeAllRanges();
+                selection.addRange(range);
+                codeFeedback.textContent = "已选中代码，可使用浏览器的复制功能。";
+            }
+        });
+
+        codeDialog.addEventListener("click", event => {
+            if (event.target !== codeDialog) return;
+            const bounds = codeDialog.getBoundingClientRect();
+            if (event.clientX < bounds.left || event.clientX > bounds.right ||
+                event.clientY < bounds.top || event.clientY > bounds.bottom) codeDialog.close();
+        });
 
         function report(message, error = false) {
             status.textContent = message;
@@ -739,8 +825,21 @@
             checkbox.dataset.taskId = task.id;
             appendInline(taskText, task.text);
             label.append(checkbox, taskText);
-            item.append(label);
-            if (task.details.length) item.append(renderDetails(task.details, "task-details"));
+            const examples = task.details.filter(detail => detail.kind === "code");
+            const details = task.details.filter(detail => detail.kind !== "code");
+            if (examples.length) {
+                const row = element("div", "task-row");
+                const actions = element("div", "task-code-actions");
+                for (const [index, example] of examples.entries()) {
+                    const caption = examples.length === 1 ? "查看代码" : "查看代码 " + (index + 1);
+                    actions.append(renderCodeButton(example, caption));
+                }
+                row.append(label, actions);
+                item.append(row);
+            } else {
+                item.append(label);
+            }
+            if (details.length) item.append(renderDetails(details, "task-details"));
 
             checkbox.addEventListener("change", () => {
                 state.progress.set(task.id, checkbox.checked);
