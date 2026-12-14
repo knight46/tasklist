@@ -321,6 +321,20 @@
         .detail { display: flex; gap: 8px; max-width: 100%; }
         .detail-kind { flex: none; color: var(--amber); font-weight: 700; }
         .detail[data-kind="resource"] .detail-kind { color: var(--accent); }
+        .detail[data-kind="code"] { flex-basis: 100%; min-width: 0; }
+        .code-example { width: 100%; min-width: 0; }
+        .code-example summary { color: var(--accent); cursor: pointer; font-weight: 700; }
+        .code-example pre {
+            max-height: 24rem;
+            margin: 8px 0 0;
+            padding: 10px 12px;
+            overflow: auto;
+            border: 1px solid var(--line-soft);
+            border-radius: 6px;
+            background: var(--bg);
+            color: var(--text);
+        }
+        .code-example pre code { padding: 0; background: transparent; font-size: .875rem; }
         code { padding: 1px 4px; border-radius: 4px; background: #ffffff0c; font: .92em var(--mono); }
         .empty { padding: 25px; border: 1px dashed var(--line); border-radius: 12px; color: var(--muted); }
         .footer { margin-top: 30px; padding-top: 15px; border-top: 1px solid var(--line-soft); color: var(--muted); font-size: .875rem; }
@@ -499,16 +513,26 @@
 
             for (const rawLine of markdown.split(/\r\n?|\n/)) {
                 const line = rawLine.trim();
-                const fenceMarker = line.match(/^(`{3,}|~{3,})/);
+                const fenceMarker = line.match(/^(`{3,}|~{3,})(.*)$/);
                 if (fence) {
-                    if (fenceMarker && fenceMarker[0][0] === fence[0] &&
-                        fenceMarker[0].length >= fence.length && line === fenceMarker[0]) {
+                    if (fenceMarker && fenceMarker[1][0] === fence.marker[0] &&
+                        fenceMarker[1].length >= fence.marker.length && !fenceMarker[2]) {
+                        if (fence.slot && fence.lines.length) {
+                            fence.slot.details.push({ kind: "code", language: fence.language, text: fence.lines.join("\n") });
+                        }
                         fence = null;
+                    } else if (fence.slot) {
+                        fence.lines.push(rawLine);
                     }
                     continue;
                 }
                 if (fenceMarker) {
-                    fence = fenceMarker[0];
+                    fence = {
+                        marker: fenceMarker[1],
+                        language: fenceMarker[2].trim().split(/\s+/, 1)[0],
+                        slot,
+                        lines: [],
+                    };
                     continue;
                 }
                 if (!line || /^[-*_]{3,}$/.test(line)) continue;
@@ -634,9 +658,18 @@
             for (const detail of details) {
                 const item = element("li", "detail");
                 item.dataset.kind = detail.kind;
-                const text = element("span", "detail-text");
-                appendInline(text, detail.text);
-                item.append(element("span", "detail-kind", detail.kind === "resource" ? "学习资源" : "备注"), text);
+                if (detail.kind === "code") {
+                    const disclosure = element("details", "code-example");
+                    const title = detail.language ? "查看代码示例（" + detail.language + "）" : "查看代码示例";
+                    const codeBlock = element("pre");
+                    codeBlock.append(element("code", "", detail.text));
+                    disclosure.append(element("summary", "", title), codeBlock);
+                    item.append(disclosure);
+                } else {
+                    const text = element("span", "detail-text");
+                    appendInline(text, detail.text);
+                    item.append(element("span", "detail-kind", detail.kind === "resource" ? "学习资源" : "备注"), text);
+                }
                 list.append(item);
             }
             return list;
@@ -743,14 +776,16 @@
 
                 const item = element("li", "timeline-slot");
                 const time = element("div", "slot-time");
-                if (slot.calendar) time.title = slot.start + " 至 " + slot.end;
-                for (const value of [slot.start, slot.end]) {
+                const singleDay = slot.calendar && slot.start === slot.end;
+                const timeRangeLabel = singleDay ? slot.start : slot.start + " 至 " + slot.end;
+                if (slot.calendar) time.title = timeRangeLabel;
+                for (const value of singleDay ? [slot.start] : [slot.start, slot.end]) {
                     const label = slot.calendar ? value.slice(5).replace("-", "/") : value;
                     const part = element("span", "", label);
                     part.setAttribute("aria-hidden", "true");
                     time.append(part);
                 }
-                time.append(element("span", "visually-hidden", slot.start + " 至 " + slot.end));
+                time.append(element("span", "visually-hidden", timeRangeLabel));
 
                 const card = element("div", "slot-card");
                 const heading = element("div", "card-heading");
