@@ -53,7 +53,7 @@
         a { color: var(--accent); text-underline-offset: 0.2em; }
         button { font: inherit; }
         :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
-        h1, h2, h3, p { margin: 0; }
+        h1, h2, h3, h4, p { margin: 0; }
         .shell { width: min(var(--max-width), calc(100% - 48px)); margin-inline: auto; }
 
         .site-header {
@@ -106,10 +106,6 @@
         main { padding-block: 42px 56px; }
 
         .hero {
-            display: grid;
-            grid-template-columns: minmax(0, 1fr) minmax(270px, 35%);
-            align-items: stretch;
-            gap: 30px;
             padding: 33px;
             border: 1px solid #36444d;
             border-radius: 18px;
@@ -145,7 +141,7 @@
             align-items: center;
             align-content: center;
             gap: 0 16px;
-            padding: 20px;
+            padding: 12px 16px;
             border: 1px solid #3b4145;
             border-radius: 13px;
             background: #0b1118d9;
@@ -158,21 +154,20 @@
             grid-row: span 2;
             place-items: center;
             isolation: isolate;
-            width: 74px;
+            width: 52px;
             aspect-ratio: 1;
             border-radius: 50%;
             background: conic-gradient(var(--accent) var(--progress), #25323b 0);
             color: var(--text);
-            font: 700 1.12rem/1 var(--mono);
+            font: 700 .95rem/1 var(--mono);
         }
 
         .progress-ring::before { content: ""; position: absolute; z-index: -1; inset: 5px; border-radius: inherit; background: #0e151c; }
-        .progress-panel h2 { font-size: .9375rem; }
+        .progress-panel > div:last-child > p:first-child { font-size: .9375rem; font-weight: 700; }
         .progress-caption { align-self: start; margin-top: 2px; color: var(--muted); font-size: .875rem; }
 
         .status {
-            grid-column: 1 / -1;
-            margin-top: -15px;
+            margin-top: 12px;
             color: var(--accent);
             font-size: .875rem;
             overflow-wrap: anywhere;
@@ -227,9 +222,44 @@
         .sync-form .remember-device { display: flex; align-items: center; gap: 8px; }
         .remember-device input { width: 17px; height: 17px; margin: 0; accent-color: var(--accent); }
         .schedule { margin-top: 35px; scroll-margin-top: 20px; }
-        .section-heading { justify-content: space-between; align-items: end; flex-wrap: wrap; gap: 14px; margin-bottom: 22px; }
+        .section-heading { justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; margin-bottom: 16px; }
         .section-heading h2 { font-size: 1.55rem; line-height: 1.35; }
-        .source { margin-top: 5px; color: var(--muted); font-size: .875rem; overflow-wrap: anywhere; }
+        .plan-list { display: grid; gap: 12px; }
+        .plan-entry { min-width: 0; border: 1px solid var(--line); border-radius: 13px; background: var(--panel); }
+        .plan-summary {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 15px 18px;
+        }
+        .plan-summary h3 { font-size: 1.08rem; overflow-wrap: anywhere; }
+        .plan-dates { margin-top: 3px; color: var(--muted); font-size: .875rem; }
+        .plan-toggle {
+            flex: none;
+            display: grid;
+            place-items: center;
+            width: 44px;
+            height: 44px;
+            padding: 0;
+            border: 1px solid var(--line);
+            border-radius: 9px;
+            background: #0d151d;
+            color: var(--accent);
+            cursor: pointer;
+        }
+        .plan-toggle:hover, .plan-toggle[aria-expanded="true"] { border-color: var(--accent); background: var(--accent-soft); }
+        .plan-chevron {
+            width: 11px;
+            height: 11px;
+            border: solid currentColor;
+            border-width: 0 0 2px 2px;
+            transform: rotate(45deg);
+            transition: transform 180ms ease;
+        }
+        .plan-toggle[aria-expanded="true"] .plan-chevron { transform: rotate(-45deg); }
+        .plan-content { padding: 16px 18px 18px; border-top: 1px solid var(--line); }
+        .plan-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
         .filter { gap: 3px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: #0e151d; }
 
         .filter button {
@@ -288,7 +318,7 @@
 
         .timeline-slot:last-child .slot-card { margin-bottom: 0; }
         .card-heading { justify-content: space-between; gap: 12px; padding: 14px 19px 11px; }
-        .card-heading h3 { font-size: 1.075rem; overflow-wrap: anywhere; }
+        .card-heading h4 { font-size: 1.075rem; overflow-wrap: anywhere; }
         .card-count { flex: none; color: var(--muted); font: 400 .875rem/1.4 var(--mono); }
         .card-count[data-complete="true"] { color: var(--accent); }
         .task-list { padding: 0 18px; }
@@ -364,10 +394,10 @@
         @media (max-width: 700px) {
             .shell { width: calc(100% - 32px); }
             main { padding-top: 26px; }
-            .hero { grid-template-columns: 1fr; gap: 17px; padding: 22px; }
+            .hero { padding: 22px; }
             .progress-panel { justify-content: start; padding: 13px; }
             .progress-ring { width: 56px; font-size: .95rem; }
-            .status { margin-top: 0; }
+            .plan-summary, .plan-content { padding-inline: 12px; }
             .timeline-slot { grid-template-columns: 58px 1fr; gap: 11px; }
             .slot-time { padding-right: 8px; }
             .slot-time span { font-size: .875rem; }
@@ -395,6 +425,7 @@
 
         @media (prefers-reduced-motion: reduce) {
             html { scroll-behavior: auto; }
+            .plan-chevron { transition: none; }
         }
     </style>
 </head>
@@ -416,41 +447,60 @@
         <section class="hero" aria-labelledby="page-title">
             <div class="hero-copy">
                 <h1 id="page-title">个人任务清单</h1>
-                <p>导入 Markdown，按时段查看任务、备注和学习资源。</p>
+                <p>导入 Markdown 添加计划，展开后查看任务、备注和学习资源。</p>
                 <div class="actions">
-                    <input id="file-input" type="file" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden>
+                    <input id="file-input" type="file" accept=".md,.markdown,.txt,text/markdown,text/plain" multiple hidden>
                     <button class="button button-primary" id="import-button" type="button">导入 Markdown</button>
                     <button class="button" id="template-button" type="button">下载模板</button>
                     <button class="button" id="sync-open" type="button">GitHub 同步</button>
                 </div>
                 <p class="sync-summary" id="sync-summary" role="status" hidden></p>
             </div>
-            <div class="progress-panel" aria-labelledby="progress-title">
-                <div class="progress-ring" id="progress-ring" aria-hidden="true">0%</div>
-                <h2 id="progress-title">完成进度</h2>
-                <p class="progress-caption" id="progress-caption" aria-live="polite"></p>
-            </div>
             <p class="status" id="status" role="status"></p>
         </section>
 
         <section class="schedule" id="schedule" aria-labelledby="schedule-title">
             <div class="section-heading">
-                <div>
-                    <h2 id="schedule-title">时间安排</h2>
-                    <p class="source" id="source"></p>
-                </div>
-                <div class="filter" role="group" aria-label="筛选任务">
-                    <button type="button" data-filter="all" aria-pressed="true">全部</button>
-                    <button type="button" data-filter="pending" aria-pressed="false">待完成</button>
-                    <button type="button" data-filter="done" aria-pressed="false">已完成</button>
-                </div>
+                <h2 id="schedule-title">我的计划</h2>
             </div>
-            <ol class="timeline" id="timeline" role="list" aria-label="任务时段"></ol>
-            <p class="empty" id="empty" hidden></p>
+            <div class="plan-list" id="plan-list"></div>
+            <p class="empty" id="library-empty" hidden>还没有清单。导入 Markdown，或连接 GitHub 读取已有清单。</p>
         </section>
 
         <footer class="footer">清单和进度保存在当前浏览器。连接 GitHub 后可同步到私有仓库。</footer>
     </main>
+
+    <template id="plan-template">
+        <article class="plan-entry">
+            <div class="plan-summary">
+                <div>
+                    <h3 class="plan-title"></h3>
+                    <p class="plan-dates"></p>
+                </div>
+                <button class="plan-toggle" type="button" aria-expanded="false">
+                    <span class="plan-chevron" aria-hidden="true"></span>
+                </button>
+            </div>
+            <div class="plan-content" hidden>
+                <div class="plan-toolbar">
+                    <div class="progress-panel" aria-label="完成进度">
+                        <div class="progress-ring" aria-hidden="true">0%</div>
+                        <div>
+                            <p>完成进度</p>
+                            <p class="progress-caption" aria-live="polite"></p>
+                        </div>
+                    </div>
+                    <div class="filter" role="group" aria-label="筛选任务">
+                        <button type="button" data-filter="all" aria-pressed="true">全部</button>
+                        <button type="button" data-filter="pending" aria-pressed="false">待完成</button>
+                        <button type="button" data-filter="done" aria-pressed="false">已完成</button>
+                    </div>
+                </div>
+                <ol class="timeline" role="list" aria-label="任务时段"></ol>
+                <p class="empty" hidden></p>
+            </div>
+        </article>
+    </template>
 
     <dialog class="code-dialog" id="code-dialog" aria-labelledby="code-title">
         <div class="dialog-heading">
@@ -494,7 +544,7 @@
         <div id="sync-session" hidden>
             <p class="sync-help" id="sync-repository"></p>
             <div class="actions sync-controls">
-                <button class="button button-primary" id="sync-publish" type="button">上传当前清单</button>
+                <button class="button button-primary" id="sync-publish" type="button">上传新增清单</button>
                 <button class="button" id="sync-pull" type="button">读取云端</button>
                 <button class="button" id="sync-disconnect" type="button">断开并清除授权</button>
             </div>
@@ -531,13 +581,11 @@
         const fileInput = document.querySelector("#file-input");
         const importButton = document.querySelector("#import-button");
         const templateButton = document.querySelector("#template-button");
-        const progressRing = document.querySelector("#progress-ring");
-        const progressCaption = document.querySelector("#progress-caption");
         const status = document.querySelector("#status");
-        const source = document.querySelector("#source");
-        const timeline = document.querySelector("#timeline");
-        const empty = document.querySelector("#empty");
-        const filterButtons = [...document.querySelectorAll("[data-filter]")];
+        const planList = document.querySelector("#plan-list");
+        const libraryEmpty = document.querySelector("#library-empty");
+        const planTemplate = document.querySelector("#plan-template");
+        const previewData = document.querySelector("#local-preview-plans");
         const codeDialog = document.querySelector("#code-dialog");
         const codeLanguage = document.querySelector("#code-language");
         const codeContent = document.querySelector("#code-content");
@@ -598,14 +646,21 @@
                 const plain = content.replace(/\*\*|__/g, "");
                 const clock = plain.match(timeRange);
                 const dates = plain.match(calendarRange);
+                const unscheduled = heading && plain.match(/^待定\s*[·｜|：:]\s*(.+)$/);
 
                 const validClock = clock && Number(clock[1]) < 24 && Number(clock[3]) < 24;
                 const validDates = dates && dates[1] <= dates[2] && isCalendarDate(dates[1]) && isCalendarDate(dates[2]);
-                if (!nested && (validClock || validDates)) {
-                    const start = validDates ? dates[1] : clock[1].padStart(2, "0") + ":" + clock[2];
-                    const end = validDates ? dates[2] : clock[3].padStart(2, "0") + ":" + clock[4];
-                    const title = plain.slice((validDates ? dates : clock)[0].length).replace(/^[\s|｜:：·•–—-]+/, "") || "任务";
-                    slot = { start, end, title, calendar: Boolean(validDates), level: heading?.[1].length, tasks: [], details: [] };
+                if (!nested && (validClock || validDates || unscheduled)) {
+                    let start = "";
+                    let end = "";
+                    let title = unscheduled?.[1];
+                    if (!unscheduled) {
+                        start = validDates ? dates[1] : clock[1].padStart(2, "0") + ":" + clock[2];
+                        end = validDates ? dates[2] : clock[3].padStart(2, "0") + ":" + clock[4];
+                        title = plain.slice((validDates ? dates : clock)[0].length).replace(/^[\s|｜:：·•–—-]+/, "") || "任务";
+                    }
+                    slot = { start, end, title, calendar: Boolean(validDates), unscheduled: Boolean(unscheduled),
+                        level: heading?.[1].length, tasks: [], details: [] };
                     plan.slots.push(slot);
                     lastTask = null;
                     detailKind = null;
@@ -662,8 +717,8 @@
                     task.id = JSON.stringify([identity, occurrence]);
                 }
             }
-            plan.slots.sort((left, right) => Number(right.calendar) - Number(left.calendar) ||
-                left.start.localeCompare(right.start));
+            plan.slots.sort((left, right) => Number(left.unscheduled) - Number(right.unscheduled) ||
+                Number(right.calendar) - Number(left.calendar) || left.start.localeCompare(right.start));
             return plan;
         }
 
@@ -766,28 +821,48 @@
             status.dataset.tone = error ? "error" : "";
         }
 
-        function loadState() {
+        function loadPlans() {
             try {
                 const saved = JSON.parse(localStorage.getItem(storageKey));
-                if (saved && !saved.demo && saved.markdown !== example &&
-                    typeof saved.markdown === "string" && typeof saved.name === "string" &&
-                    parsePlan(saved.markdown).slots.some(slot => slot.tasks.length)) {
-                    return {
+                if (Array.isArray(saved?.plans)) return saved.plans.map(record => makePlan(record));
+                if (saved?.markdown && !saved.demo && saved.markdown !== example) {
+                    return [makePlan({
                         ...saved,
-                        progress: new Map(Array.isArray(saved.progress) ? saved.progress : []),
-                        pending: new Map(Array.isArray(saved.pending) ? saved.pending : []),
-                    };
+                        id: saved.binding?.planId,
+                        repository: saved.binding?.repository,
+                    })];
                 }
+                if (previewData) return JSON.parse(previewData.textContent).map(record => makePlan(record));
             } catch {
                 report("无法读取本地记录，请重新导入清单或连接 GitHub 读取云端。", true);
             }
-            return { markdown: "", name: "", progress: new Map(), pending: new Map() };
+            return [];
+        }
+
+        function makePlan(record, parsed = parsePlan(record.markdown)) {
+            const tasks = parsed.slots.flatMap(slot => slot.tasks);
+            const taskIds = new Set(tasks.map(task => task.id));
+            const checked = entries => new Map((entries ?? []).filter(([id, value]) =>
+                taskIds.has(id) && typeof value === "boolean"));
+            return {
+                id: record.id ?? crypto.randomUUID(),
+                name: record.name,
+                markdown: record.markdown,
+                repository: record.repository,
+                parsed,
+                tasks,
+                taskIds,
+                progress: checked(record.progress),
+                pending: checked(record.pending),
+            };
         }
 
         function saveState() {
             try {
-                const stored = { ...state, progress: [...state.progress], pending: [...state.pending] };
-                localStorage.setItem(storageKey, JSON.stringify(stored));
+                const records = plans.map(({ id, name, markdown, repository, progress, pending }) => ({
+                    id, name, markdown, repository, progress: [...progress], pending: [...pending],
+                }));
+                localStorage.setItem(storageKey, JSON.stringify({ plans: records }));
                 return true;
             } catch {
                 report("当前浏览器无法保存清单，关闭或刷新页面前请留意勾选进度。", true);
@@ -795,33 +870,32 @@
             }
         }
 
-        function isDone(task) {
-            return state.progress.get(task.id) ?? task.checked;
+        function isDone(entry, task) {
+            return entry.progress.get(task.id) ?? task.checked;
         }
 
-        function renderProgress() {
-            const tasks = plan.slots.flatMap(slot => slot.tasks);
-            const done = tasks.filter(isDone).length;
-            const percent = tasks.length ? Math.round(done * 100 / tasks.length) : 0;
-            progressRing.textContent = percent + "%";
-            progressRing.style.setProperty("--progress", percent + "%");
-            progressCaption.textContent = "已完成 " + done + " / " + tasks.length + " 项";
+        function renderProgress(entry, view) {
+            const done = entry.tasks.filter(task => isDone(entry, task)).length;
+            const percent = entry.tasks.length ? Math.round(done * 100 / entry.tasks.length) : 0;
+            view.ring.textContent = percent + "%";
+            view.ring.style.setProperty("--progress", percent + "%");
+            view.caption.textContent = "已完成 " + done + " / " + entry.tasks.length + " 项";
         }
 
-        function renderCount(count, slot) {
-            const done = slot.tasks.filter(isDone).length;
+        function renderCount(entry, count, slot) {
+            const done = slot.tasks.filter(task => isDone(entry, task)).length;
             count.textContent = done + " / " + slot.tasks.length;
             count.setAttribute("aria-label", "已完成 " + done + " 项，共 " + slot.tasks.length + " 项");
             count.dataset.complete = String(done === slot.tasks.length);
         }
 
-        function renderTask(task, slot, count) {
+        function renderTask(entry, view, task, slot, count) {
             const item = element("li", "task-item");
             const label = element("label", "task-label");
             const checkbox = element("input", "task-checkbox");
             const taskText = element("span", "task-text");
             checkbox.type = "checkbox";
-            checkbox.checked = isDone(task);
+            checkbox.checked = isDone(entry, task);
             checkbox.dataset.taskId = task.id;
             appendInline(taskText, task.text);
             label.append(checkbox, taskText);
@@ -842,43 +916,42 @@
             if (details.length) item.append(renderDetails(details, "task-details"));
 
             checkbox.addEventListener("change", () => {
-                state.progress.set(task.id, checkbox.checked);
-                if (state.binding) state.pending.set(task.id, checkbox.checked);
+                entry.progress.set(task.id, checkbox.checked);
+                if (entry.repository) entry.pending.set(task.id, checkbox.checked);
                 saveState();
-                renderProgress();
-                if (state.binding) {
+                renderProgress(entry, view);
+                if (entry.repository) {
                     scheduleSync();
-                } else {
-                    setSyncStatus(connection
-                        ? "勾选已保存在本机。点击「上传当前清单」将其同步到 GitHub。"
-                        : "勾选已保存在本机。首次跨设备同步时，请连接 GitHub 并上传当前清单。");
+                } else if (connection) {
+                    setSyncStatus("勾选已保存在本机。点击「上传新增清单」可同步到 GitHub。");
                 }
-                if (filter === "all") {
-                    renderCount(count, slot);
+                if (view.filter === "all") {
+                    renderCount(entry, count, slot);
                     return;
                 }
-                const checkboxes = [...timeline.querySelectorAll(".task-checkbox")];
+                const checkboxes = [...view.timeline.querySelectorAll(".task-checkbox")];
                 const index = checkboxes.indexOf(checkbox);
-                renderTimeline();
-                const remaining = timeline.querySelectorAll(".task-checkbox");
+                renderTimeline(entry, view);
+                const remaining = view.timeline.querySelectorAll(".task-checkbox");
                 (remaining[index] ?? remaining[remaining.length - 1] ??
-                    filterButtons.find(button => button.dataset.filter === filter)).focus();
+                    view.filters.find(button => button.dataset.filter === view.filter)).focus();
             });
             return item;
         }
 
-        function renderTimeline() {
+        function renderTimeline(entry, view) {
             const items = document.createDocumentFragment();
-            for (const slot of plan.slots) {
-                const tasks = slot.tasks.filter(task => filter === "all" || isDone(task) === (filter === "done"));
-                if (!tasks.length && filter !== "all") continue;
+            for (const slot of entry.parsed.slots) {
+                const tasks = slot.tasks.filter(task => view.filter === "all" || isDone(entry, task) === (view.filter === "done"));
+                if (!tasks.length && view.filter !== "all") continue;
 
                 const item = element("li", "timeline-slot");
                 const time = element("div", "slot-time");
                 const singleDay = slot.calendar && slot.start === slot.end;
-                const timeRangeLabel = singleDay ? slot.start : slot.start + " 至 " + slot.end;
+                const timeRangeLabel = slot.unscheduled ? "待定" : singleDay ? slot.start : slot.start + " 至 " + slot.end;
                 if (slot.calendar) time.title = timeRangeLabel;
-                for (const value of singleDay ? [slot.start] : [slot.start, slot.end]) {
+                const labels = slot.unscheduled ? [timeRangeLabel] : singleDay ? [slot.start] : [slot.start, slot.end];
+                for (const value of labels) {
                     const label = slot.calendar ? value.slice(5).replace("-", "/") : value;
                     const part = element("span", "", label);
                     part.setAttribute("aria-hidden", "true");
@@ -889,9 +962,9 @@
                 const card = element("div", "slot-card");
                 const heading = element("div", "card-heading");
                 const count = element("span", "card-count");
-                heading.append(element("h3", "", slot.title));
+                heading.append(element("h4", "", slot.title));
                 if (slot.tasks.length) {
-                    renderCount(count, slot);
+                    renderCount(entry, count, slot);
                     heading.append(count);
                 }
                 card.append(heading);
@@ -899,87 +972,141 @@
                 if (tasks.length) {
                     const list = element("ul", "task-list");
                     list.setAttribute("role", "list");
-                    for (const task of tasks) list.append(renderTask(task, slot, count));
+                    for (const task of tasks) list.append(renderTask(entry, view, task, slot, count));
                     card.append(list);
                 }
                 if (slot.details.length) card.append(renderDetails(slot.details, "slot-details"));
                 item.append(time, card);
                 items.append(item);
             }
-            empty.hidden = Boolean(items.childElementCount);
-            empty.textContent = !plan.slots.length
-                ? "还没有清单。导入 Markdown，或连接 GitHub 读取已有清单。"
-                : filter === "done" ? "还没有已完成的任务。" : "当前没有待完成的任务。";
-            timeline.replaceChildren(items);
+            view.empty.hidden = Boolean(items.childElementCount);
+            view.empty.textContent = view.filter === "done" ? "还没有已完成的任务。" : "当前没有待完成的任务。";
+            view.timeline.replaceChildren(items);
         }
 
-        function showPlan() {
-            const count = plan.slots.length + " 个时段";
-            const planName = plan.title || state.name;
-            const calendarSlots = plan.slots.filter(slot => slot.calendar);
-            const endDates = calendarSlots.map(slot => slot.end).sort();
-            const range = calendarSlots.length ? calendarSlots[0].start + " 至 " + endDates[endDates.length - 1] : "";
-            source.textContent = [planName, range || plan.date, count].filter(Boolean).join(" · ");
-            source.hidden = !state.markdown;
-            source.title = state.name;
-            renderProgress();
-            setFilter("all");
+        function planDates(parsed) {
+            const calendar = parsed.slots.filter(slot => slot.calendar);
+            const first = calendar[0]?.start ?? parsed.date;
+            if (!first || !isCalendarDate(first)) return "日期未填写";
+            const last = calendar.reduce((end, slot) => slot.end > end ? slot.end : end, first);
+            const format = date => date.replace(/^(\d{4})-(\d{2})-(\d{2})$/, "$1年$2月$3日");
+            return format(first) + " ～ " + format(last);
         }
 
-        function setFilter(value) {
-            filter = value;
-            for (const button of filterButtons) {
-                button.setAttribute("aria-pressed", String(button.dataset.filter === value));
+        function createPlanView(entry) {
+            const root = planTemplate.content.firstElementChild.cloneNode(true);
+            const view = {
+                root,
+                title: root.querySelector(".plan-title"),
+                date: root.querySelector(".plan-dates"),
+                toggle: root.querySelector(".plan-toggle"),
+                content: root.querySelector(".plan-content"),
+                ring: root.querySelector(".progress-ring"),
+                caption: root.querySelector(".progress-caption"),
+                timeline: root.querySelector(".timeline"),
+                empty: root.querySelector(".empty"),
+                filters: [...root.querySelectorAll("[data-filter]")],
+                filter: "all",
+            };
+            view.content.id = "plan-content-" + ++nextPanelId;
+            view.toggle.setAttribute("aria-controls", view.content.id);
+            view.toggle.addEventListener("click", () => {
+                view.content.hidden = !view.content.hidden;
+                updatePlanToggle(view);
+                if (!view.content.hidden) {
+                    renderProgress(entry, view);
+                    renderTimeline(entry, view);
+                }
+            });
+            for (const button of view.filters) {
+                button.addEventListener("click", () => {
+                    view.filter = button.dataset.filter;
+                    for (const filter of view.filters) {
+                        filter.setAttribute("aria-pressed", String(filter === button));
+                    }
+                    renderTimeline(entry, view);
+                });
             }
-            renderTimeline();
+            planList.append(root);
+            return view;
         }
 
-        let state = loadState();
-        let plan = parsePlan(state.markdown);
-        let filter = "all";
-        let latestImport = 0;
-        showPlan();
-
-        for (const button of filterButtons) {
-            button.addEventListener("click", () => setFilter(button.dataset.filter));
+        function updatePlanToggle(view) {
+            const expanded = !view.content.hidden;
+            view.toggle.setAttribute("aria-expanded", String(expanded));
+            view.toggle.setAttribute("aria-label", (expanded ? "收起 " : "展开 ") + view.title.textContent);
         }
+
+        function renderPlans(changed = new Set()) {
+            const ids = new Set(plans.map(entry => entry.id));
+            for (const [id, view] of views) {
+                if (ids.has(id)) continue;
+                view.root.remove();
+                views.delete(id);
+            }
+            for (const entry of plans) {
+                let view = views.get(entry.id);
+                if (!view) {
+                    view = createPlanView(entry);
+                    views.set(entry.id, view);
+                }
+                view.title.textContent = entry.parsed.title || entry.name;
+                view.date.textContent = planDates(entry.parsed);
+                updatePlanToggle(view);
+                if (changed.has(entry.id) && !view.content.hidden) {
+                    const activeTask = view.timeline.contains(document.activeElement) && document.activeElement.dataset.taskId;
+                    renderProgress(entry, view);
+                    renderTimeline(entry, view);
+                    if (activeTask) {
+                        const checkbox = [...view.timeline.querySelectorAll(".task-checkbox")]
+                            .find(input => input.dataset.taskId === activeTask);
+                        (checkbox ?? view.toggle).focus({ preventScroll: true });
+                    }
+                }
+            }
+            libraryEmpty.hidden = Boolean(plans.length);
+        }
+
+        let plans = loadPlans();
+        const views = new Map();
+        let nextPanelId = 0;
+        renderPlans();
 
         importButton.addEventListener("click", () => fileInput.click());
         fileInput.addEventListener("change", async () => {
-            const file = fileInput.files[0];
+            const files = [...fileInput.files];
             fileInput.value = "";
-            if (!file) return;
-
-            const importNumber = ++latestImport;
-            try {
+            if (!files.length) return;
+            const results = await Promise.allSettled(files.map(async file => {
                 const markdown = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
-                if (importNumber !== latestImport) return;
-                const nextPlan = parsePlan(markdown);
-                if (!nextPlan.slots.some(slot => slot.tasks.length)) {
-                    report("未找到可导入的任务。请在标题写上时间或日期区间，例如「## 09:00–10:30 学习」或「## 2026-12-12 至 2026-12-18 学习」，再在下方添加「- [ ] 任务」。", true);
-                    return;
+                const parsed = parsePlan(markdown);
+                if (!parsed.slots.some(slot => slot.tasks.length)) throw new Error(file.name);
+                return makePlan({ name: file.name, markdown }, parsed);
+            }));
+            const added = [];
+            const duplicates = [];
+            const rejected = [];
+            for (const [index, result] of results.entries()) {
+                if (result.status === "rejected") {
+                    rejected.push(files[index].name);
+                } else if (plans.some(entry => entry.markdown === result.value.markdown)) {
+                    duplicates.push(files[index].name);
+                } else {
+                    plans.push(result.value);
+                    added.push(files[index].name);
                 }
-
-                const samePlan = state.name === file.name && plan.date === nextPlan.date;
-                const ids = new Set(nextPlan.slots.flatMap(slot => slot.tasks.map(task => task.id)));
-                const progress = samePlan ? [...state.progress].filter(([id]) => ids.has(id)) : [];
-                const unchanged = samePlan && markdown === state.markdown;
-                if (!unchanged && state.pending.size &&
-                    !window.confirm("当前清单还有未同步的勾选。导入另一份清单会清除这些待同步记录。继续导入吗？")) return;
-                state = {
-                    markdown,
-                    name: file.name,
-                    progress: new Map(progress),
-                    pending: unchanged ? state.pending : new Map(),
-                    binding: unchanged ? state.binding : undefined,
-                };
-                plan = nextPlan;
-                showPlan();
-                if (saveState()) report("已导入 " + file.name);
-                if (connection && !state.binding) setSyncStatus("当前清单已导入本机，可上传到 GitHub。");
-            } catch {
-                if (importNumber === latestImport) report("无法读取这个文件，请使用 UTF-8 编码的 Markdown 文件。", true);
             }
+            if (added.length) {
+                renderPlans();
+                if (!saveState()) return;
+                if (connection) setSyncStatus("新增清单已保存在本机，可上传到 GitHub。");
+            }
+            const messages = [
+                added.length ? "已添加 " + added.length + " 份清单。" : "",
+                duplicates.length ? "已存在的清单已跳过（" + duplicates.join("、") + "）。" : "",
+                rejected.length ? "无法导入（" + rejected.join("、") + "）。请使用 UTF-8 Markdown，并在时间或日期区间标题下添加任务。" : "",
+            ];
+            report(messages.filter(Boolean).join(" "), Boolean(rejected.length));
         });
 
         templateButton.addEventListener("click", () => {
@@ -1014,23 +1141,21 @@
         let syncTimer;
         let canRestoreAccess = true;
 
-        repoInput.value = state.binding?.repository ?? "knight46/tasklist-data";
+        repoInput.value = plans.find(entry => entry.repository)?.repository ?? "knight46/tasklist-data";
+
+        function pendingCount() {
+            return plans.reduce((sum, entry) => sum + entry.pending.size, 0);
+        }
 
         function setSyncStatus(message, error = false) {
-            const pending = state.pending.size ? "（" + state.pending.size + " 项待同步）" : "";
+            const count = pendingCount();
+            const pending = count ? "（" + count + " 项待同步）" : "";
             const text = message + pending;
             for (const field of [syncSummary, syncNote]) {
                 if (field.textContent !== text) field.textContent = text;
                 field.dataset.error = String(error);
             }
             syncSummary.hidden = !text;
-        }
-
-        function savedSyncStatus() {
-            setSyncStatus(state.pending.size
-                ? "本机已保存，正在等待同步。"
-                : "已与 GitHub 同步 · " + progressCaption.textContent);
-            if (state.pending.size) scheduleSync();
         }
 
         class GitHubError extends Error {
@@ -1199,16 +1324,19 @@
                 if (file.type !== "file" || file.encoding !== "base64" || typeof file.sha !== "string") throw new Error();
                 const bytes = Uint8Array.from(atob(file.content.replace(/\s/g, "")), char => char.charCodeAt(0));
                 const doc = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
-                if (doc.version !== 1 || typeof doc.planId !== "string" || !doc.planId ||
-                    typeof doc.name !== "string" || typeof doc.markdown !== "string" || !Array.isArray(doc.progress)) {
-                    throw new Error();
+                const records = doc.version === 1 ? [doc] : doc.version === 2 ? doc.plans : null;
+                if (!Array.isArray(records)) throw new Error();
+                const entries = new Map();
+                for (const record of records) {
+                    if (!record || typeof record.planId !== "string" || !record.planId || entries.has(record.planId) ||
+                        typeof record.name !== "string" || typeof record.markdown !== "string" ||
+                        !Array.isArray(record.progress) || !record.progress.every(item => Array.isArray(item) &&
+                            item.length === 2 && typeof item[0] === "string" && typeof item[1] === "boolean")) throw new Error();
+                    const entry = makePlan({ ...record, id: record.planId, repository: connection.repository });
+                    if (!entry.tasks.length) throw new Error();
+                    entries.set(entry.id, entry);
                 }
-                const parsed = parsePlan(doc.markdown);
-                const ids = new Set(parsed.slots.flatMap(slot => slot.tasks.map(task => task.id)));
-                if (!ids.size || !doc.progress.every(entry => Array.isArray(entry) &&
-                    entry.length === 2 && typeof entry[0] === "string" && typeof entry[1] === "boolean")) throw new Error();
-                const progress = new Map(doc.progress.filter(([id]) => ids.has(id)));
-                return { sha: file.sha, doc, plan: parsed, ids, progress };
+                return { sha: file.sha, entries };
             } catch {
                 throw new Error("仓库里的 " + cloudPath + " 无法识别，页面保留了本机清单。");
             }
@@ -1225,137 +1353,110 @@
             return decodeCloudFile(file);
         }
 
-        async function writeCloud(doc, message, sha) {
+        async function writeCloud(entries, message, sha) {
+            const records = [...entries.values()].map(({ id, name, markdown, progress }) => ({
+                planId: id, name, markdown, progress: [...progress],
+            }));
+            const doc = records.length === 1 ? { version: 1, ...records[0] } : { version: 2, plans: records };
             const bytes = new TextEncoder().encode(JSON.stringify(doc, null, 2) + "\n");
-            if (bytes.length >= 1000000) throw new Error("清单超过 1 MB，请缩小文件后再同步。");
+            if (bytes.length >= 1000000) throw new Error("所有清单合计超过 1 MB，请缩小文件后再同步。");
             const body = { message, content: btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join("")) };
             if (sha) body.sha = sha;
             await githubRequest(connection.fileUrl, connection.token, { method: "PUT", body: JSON.stringify(body) });
         }
 
-        function isLinked(local, cloud) {
-            return local.binding?.repository === connection.repository && local.binding.planId === cloud.doc.planId;
-        }
-
-        function showCloud(local, cloud, pending = new Map()) {
-            if (state !== local) return;
-            const sameView = local.markdown === cloud.doc.markdown && local.name === cloud.doc.name;
-            const progress = new Map([...cloud.progress, ...pending]);
-            const progressChanged = local.progress.size !== progress.size ||
-                [...progress].some(([id, done]) => local.progress.get(id) !== done);
-            const activeTask = document.activeElement?.dataset.taskId;
-            state = {
-                markdown: cloud.doc.markdown,
-                name: cloud.doc.name,
-                progress,
-                pending,
-                binding: { repository: connection.repository, planId: cloud.doc.planId },
-            };
-            plan = cloud.plan;
-            saveState();
-            if (!sameView) {
-                showPlan();
-            } else if (progressChanged) {
-                renderProgress();
-                renderTimeline();
-                if (activeTask) {
-                    const match = [...timeline.querySelectorAll(".task-checkbox")]
-                        .find(checkbox => checkbox.dataset.taskId === activeTask);
-                    (match ?? filterButtons.find(button => button.dataset.filter === filter)).focus();
-                }
-            }
-        }
-
-        async function sendPending(local, cloud) {
+        async function pullCloud(publishNew = false) {
             for (let attempt = 0; attempt < 3; attempt++) {
-                if (!cloud || !isLinked(local, cloud)) {
-                    throw new Error("云端清单已更换，待同步的勾选保留在本机。");
-                }
-                const edits = [...local.pending];
-                if (edits.some(([id]) => !cloud.ids.has(id))) {
-                    throw new Error("部分待同步任务已从云端清单移除。请先确认要保留哪份清单。");
-                }
-                const progress = new Map([...cloud.progress, ...edits]);
-                const doc = { ...cloud.doc, progress: [...progress] };
-                try {
-                    if (edits.some(([id, done]) => cloud.progress.get(id) !== done)) {
-                        await writeCloud(doc, "同步任务勾选状态", cloud.sha);
+                const cloud = await readCloud();
+                const entries = cloud?.entries ?? new Map();
+                const additions = new Map();
+                const sent = new Map();
+                let changed = false;
+                for (const local of plans) {
+                    if (local.repository && local.repository !== connection.repository) continue;
+                    const remote = entries.get(local.id);
+                    if (!remote) {
+                        if (!publishNew || local.repository) continue;
+                        const initial = new Map(local.progress);
+                        additions.set(local.id, initial);
+                        entries.set(local.id, { ...local, repository: connection.repository, progress: initial });
+                        changed = true;
+                        continue;
                     }
+                    const edits = [...local.pending].filter(([id]) => remote.taskIds.has(id));
+                    sent.set(local.id, edits);
                     for (const [id, done] of edits) {
-                        if (local.pending.get(id) === done) local.pending.delete(id);
+                        if (remote.progress.get(id) === done) continue;
+                        remote.progress.set(id, done);
+                        changed = true;
                     }
-                    return { ...cloud, doc, progress };
-                } catch (error) {
-                    if (error.status !== 409 || attempt === 2 || state !== local) throw error;
-                    cloud = await readCloud();
                 }
+                if (changed) {
+                    try {
+                        await writeCloud(entries, additions.size ? "添加任务清单" : "同步任务勾选状态", cloud?.sha);
+                    } catch (error) {
+                        const retry = error.status === 409 || (!cloud && error.status === 422);
+                        if (!retry || attempt === 2) throw error;
+                        continue;
+                    }
+                }
+                if (!cloud && !changed) {
+                    setSyncStatus("云端没有可读取的清单。已导入的计划可通过「上传新增清单」添加。");
+                    return;
+                }
+                mergeCloud(entries, additions, sent);
+                return;
             }
         }
 
-        async function pullCloud(force = false) {
-            const local = state;
-            let cloud = await readCloud();
-            if (state !== local) return;
-            if (!cloud) {
-                setSyncStatus(local.binding
-                    ? "云端暂时没有清单，本机清单已保留。"
-                    : "暂时读不到云端清单。请确认仓库有 tasklist.json，且令牌具备 Contents 读写权限。");
-                return;
+        function mergeCloud(entries, additions, sent) {
+            const changed = new Set();
+            const known = new Set(plans.map(entry => entry.id));
+            let missing = false;
+            let changedLocally = false;
+            let moreEdits = false;
+            for (const local of plans) {
+                if (local.repository && local.repository !== connection.repository) continue;
+                const remote = entries.get(local.id);
+                if (!remote) {
+                    if (local.repository) missing = true;
+                    continue;
+                }
+                for (const [id, done] of sent.get(local.id) ?? []) {
+                    if (local.pending.get(id) !== done) continue;
+                    local.pending.delete(id);
+                    changedLocally = true;
+                }
+                const initial = additions.get(local.id);
+                for (const [id, done] of initial ? local.progress : []) {
+                    if (initial.get(id) !== done) local.pending.set(id, done);
+                }
+                if ([...local.pending.keys()].some(id => !remote.taskIds.has(id))) {
+                    missing = true;
+                    continue;
+                }
+                const progress = new Map([...remote.progress, ...local.pending]);
+                const contentChanged = local.markdown !== remote.markdown || local.name !== remote.name;
+                const progressChanged = progress.size !== local.progress.size ||
+                    [...progress].some(([id, done]) => local.progress.get(id) !== done);
+                if (contentChanged || progressChanged) changed.add(local.id);
+                if (contentChanged || progressChanged || local.repository !== remote.repository) changedLocally = true;
+                if (local.pending.size) moreEdits = true;
+                Object.assign(local, remote, { progress, pending: local.pending });
             }
-            if (isLinked(local, cloud)) {
-                if (local.pending.size) cloud = await sendPending(local, cloud);
-                showCloud(local, cloud, local.pending);
-                savedSyncStatus();
-                return;
+            for (const [id, entry] of entries) {
+                if (known.has(id)) continue;
+                plans.push(entry);
+                changedLocally = true;
             }
-
-            const safeToLoad = !local.markdown || (!local.pending.size &&
-                (local.markdown === cloud.doc.markdown || local.binding?.repository === connection.repository));
-            if (!safeToLoad && (!force ||
-                !window.confirm("读取云端会替换当前浏览器中的清单和勾选。继续读取吗？"))) {
-                setSyncStatus(local.pending.size
-                    ? "云端清单与本机不同，本机勾选仍在。"
-                    : "云端已有清单，可点击「读取云端」切换。");
-                return;
+            if (changedLocally) {
+                renderPlans(changed);
+                saveState();
             }
-            showCloud(local, cloud);
-            savedSyncStatus();
-        }
-
-        async function publishCloud() {
-            const local = state;
-            if (!local.markdown) {
-                setSyncStatus("请先导入 Markdown，再上传当前清单。");
-                return;
-            }
-            const cloud = await readCloud();
-            if (local !== state) return;
-            if (cloud && isLinked(local, cloud)) {
-                const saved = await sendPending(local, cloud);
-                showCloud(local, saved, local.pending);
-                savedSyncStatus();
-                return;
-            }
-            if (cloud && !window.confirm("仓库已有云端清单。要用当前清单替换它吗？")) {
-                setSyncStatus("已取消上传。");
-                return;
-            }
-            const initial = new Map(local.progress);
-            const doc = {
-                version: 1,
-                planId: crypto.randomUUID(),
-                name: local.name,
-                markdown: local.markdown,
-                progress: [...initial],
-            };
-            await writeCloud(doc, "上传任务清单", cloud?.sha);
-            if (state !== local) {
-                setSyncStatus("上传已完成，之后导入的清单仍在本机。");
-                return;
-            }
-            const pending = new Map([...local.progress].filter(([id, done]) => initial.get(id) !== done));
-            showCloud(local, { doc, plan, progress: initial }, pending);
-            savedSyncStatus();
+            setSyncStatus(missing
+                ? "部分本机清单或任务已从云端移除。本机仍保留这些记录。"
+                : "已与 GitHub 同步 · " + entries.size + " 份清单");
+            if (moreEdits) scheduleSync();
         }
 
         async function runSync(work, message) {
@@ -1379,8 +1480,8 @@
         }
 
         function scheduleSync() {
-            if (!state.pending.size) return;
-            if (!connection || state.binding?.repository !== connection.repository) {
+            if (!pendingCount()) return;
+            if (!connection || !plans.some(entry => entry.repository === connection.repository && entry.pending.size)) {
                 setSyncStatus("本机已保存。连接对应仓库后可同步。");
                 return;
             }
@@ -1408,8 +1509,8 @@
             runSync(() => connectRepository(repository, token, remember), "正在连接 GitHub…");
         });
 
-        publishButton.addEventListener("click", () => runSync(publishCloud, "正在上传清单…"));
-        pullButton.addEventListener("click", () => runSync(() => pullCloud(true), "正在读取云端…"));
+        publishButton.addEventListener("click", () => runSync(() => pullCloud(true), "正在上传新增清单…"));
+        pullButton.addEventListener("click", () => runSync(pullCloud, "正在读取云端…"));
         disconnectButton.addEventListener("click", () => runSync(async () => {
             clearTimeout(syncTimer);
             canRestoreAccess = false;
@@ -1427,19 +1528,24 @@
             if (document.visibilityState !== "visible") return;
             if (!connection && canRestoreAccess) {
                 runSync(restoreAccess);
-            } else if (connection && (!state.markdown || state.binding?.repository === connection.repository)) {
-                runSync(() => pullCloud());
+            } else if (connection) {
+                runSync(pullCloud);
             }
         }
 
-        document.addEventListener("visibilitychange", refreshIfVisible);
-        window.addEventListener("pageshow", refreshIfVisible);
-        window.addEventListener("focus", refreshIfVisible);
-        window.addEventListener("online", refreshIfVisible);
-        setInterval(refreshIfVisible, 15000);
-        if (state.pending.size) scheduleSync();
-        else if (state.binding) setSyncStatus("显示的是本机缓存。重新连接 GitHub 后可继续同步。");
-        runSync(restoreAccess);
+        if (previewData) {
+            document.querySelector("#sync-open").hidden = true;
+            document.querySelector(".footer").textContent = "本地测试版。导入和勾选记录保存在此浏览器。";
+        } else {
+            document.addEventListener("visibilitychange", refreshIfVisible);
+            window.addEventListener("pageshow", refreshIfVisible);
+            window.addEventListener("focus", refreshIfVisible);
+            window.addEventListener("online", refreshIfVisible);
+            setInterval(refreshIfVisible, 15000);
+            if (pendingCount()) scheduleSync();
+            else if (plans.some(entry => entry.repository)) setSyncStatus("显示的是本机缓存。重新连接 GitHub 后可继续同步。");
+            runSync(restoreAccess);
+        }
     </script>
 </body>
 </html>
